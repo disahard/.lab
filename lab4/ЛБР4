@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Book
+{
+    public int Id { get; }
+    public string Title { get; }
+    public string Author { get; }
+
+    // Змінювати стан може лише бібліотека (через internal-методи)
+    public bool IsAvailable { get; private set; } = true;
+
+    public Book(int id, string title, string author)
+    {
+        Id = id;
+        Title = title;
+        Author = author;
+    }
+
+    internal void MarkAsBorrowed() => IsAvailable = false;
+    internal void MarkAsReturned() => IsAvailable = true;
+
+    public override string ToString()
+    {
+        string status = IsAvailable ? "доступна" : "в оренді";
+        return $"[{Id}] \"{Title}\" — {Author} ({status})";
+    }
+}
+
+// ===================== Користувач =====================
+class User
+{
+    private readonly List<Book> _borrowedBooks = new List<Book>();
+
+    public int Id { get; }
+    public string Name { get; }
+
+    // Зовні список доступний лише для читання
+    public IReadOnlyList<Book> BorrowedBooks => _borrowedBooks;
+
+    public User(int id, string name)
+    {
+        Id = id;
+        Name = name;
+    }
+
+    public bool HasBook(Book book) => _borrowedBooks.Contains(book);
+
+    internal void AddBook(Book book) => _borrowedBooks.Add(book);
+    internal void RemoveBook(Book book) => _borrowedBooks.Remove(book);
+
+    public override string ToString()
+    {
+        string books = _borrowedBooks.Count == 0
+            ? "немає книг"
+            : string.Join(", ", _borrowedBooks.Select(b => $"\"{b.Title}\""));
+        return $"[{Id}] {Name}: {books}";
+    }
+}
+
+// ===================== Бібліотека =====================
+class LibrarySystem
+{
+    private readonly List<Book> _books = new List<Book>();
+    private readonly List<User> _users = new List<User>();
+
+    // ---------- Додавання ----------
+
+    public void AddBook(Book book)
+    {
+        if (_books.Any(b => b.Id == book.Id))
+        {
+            Console.WriteLine($"Помилка: книга з ID {book.Id} уже існує.");
+            return;
+        }
+        _books.Add(book);
+    }
+
+    public void AddUser(User user)
+    {
+        if (_users.Any(u => u.Id == user.Id))
+        {
+            Console.WriteLine($"Помилка: користувач з ID {user.Id} уже існує.");
+            return;
+        }
+        _users.Add(user);
+    }
+
+    // ---------- Пошук ----------
+
+    private Book FindBook(int id) => _books.FirstOrDefault(b => b.Id == id);
+    private User FindUser(int id) => _users.FirstOrDefault(u => u.Id == id);
+
+    // ---------- Видача та повернення ----------
+
+    public bool BorrowBook(int userId, int bookId)
+    {
+        User user = FindUser(userId);
+        if (user == null)
+        {
+            Console.WriteLine($"Помилка: користувача з ID {userId} не знайдено.");
+            return false;
+        }
+
+        Book book = FindBook(bookId);
+        if (book == null)
+        {
+            Console.WriteLine($"Помилка: книги з ID {bookId} не існує.");
+            return false;
+        }
+
+        if (!book.IsAvailable)
+        {
+            Console.WriteLine($"Помилка: книга \"{book.Title}\" уже в оренді.");
+            return false;
+        }
+
+        book.MarkAsBorrowed();
+        user.AddBook(book);
+        Console.WriteLine($"{user.Name} взяв(ла) книгу \"{book.Title}\".");
+        return true;
+    }
+
+    public bool ReturnBook(int userId, int bookId)
+    {
+        User user = FindUser(userId);
+        if (user == null)
+        {
+            Console.WriteLine($"Помилка: користувача з ID {userId} не знайдено.");
+            return false;
+        }
+
+        Book book = FindBook(bookId);
+        if (book == null)
+        {
+            Console.WriteLine($"Помилка: книги з ID {bookId} не існує.");
+            return false;
+        }
+
+        if (!user.HasBook(book))
+        {
+            Console.WriteLine($"Помилка: {user.Name} не орендував(ла) книгу \"{book.Title}\".");
+            return false;
+        }
+
+        user.RemoveBook(book);
+        book.MarkAsReturned();
+        Console.WriteLine($"{user.Name} повернув(ла) книгу \"{book.Title}\".");
+        return true;
+    }
+
+    // ---------- Виведення інформації ----------
+
+    public void PrintAllBooks() => PrintBooks("Усі книги", _books);
+
+    public void PrintAvailableBooks() =>
+        PrintBooks("Доступні книги", _books.Where(b => b.IsAvailable));
+
+    public void PrintBorrowedBooks() =>
+        PrintBooks("Книги в оренді", _books.Where(b => !b.IsAvailable));
+
+    public void PrintUsers()
+    {
+        Console.WriteLine("--- Користувачі ---");
+        foreach (User user in _users)
+            Console.WriteLine(user);
+        Console.WriteLine();
+    }
+
+    private static void PrintBooks(string title, IEnumerable<Book> books)
+    {
+        Console.WriteLine($"--- {title} ---");
+        bool any = false;
+        foreach (Book book in books)
+        {
+            Console.WriteLine(book);
+            any = true;
+        }
+        if (!any)
+            Console.WriteLine("(список порожній)");
+        Console.WriteLine();
+    }
+}
+
+// ======================= Програма =======================
+class Program
+{
+    static void Main()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+        var library = new LibrarySystem();
+
+        // Початкове наповнення
+        library.AddBook(new Book(1, "Кобзар", "Тарас Шевченко"));
+        library.AddBook(new Book(2, "Лісова пісня", "Леся Українка"));
+        library.AddBook(new Book(3, "Тіні забутих предків", "Михайло Коцюбинський"));
+        library.AddBook(new Book(4, "Intermezzo", "Михайло Коцюбинський"));
+
+        library.AddUser(new User(1, "Олена"));
+        library.AddUser(new User(2, "Андрій"));
+
+        // Демонстрація роботи
+        Console.WriteLine("1. Перегляд доступних книг");
+        library.PrintAvailableBooks();
+
+        Console.WriteLine("2. Видача книги користувачеві");
+        library.BorrowBook(1, 1);
+        Console.WriteLine();
+
+        Console.WriteLine("3. Спроба повторно видати вже орендовану книгу");
+        library.BorrowBook(2, 1);
+        Console.WriteLine();
+
+        Console.WriteLine("4. Інформація про книги в оренді та користувачів");
+        library.PrintBorrowedBooks();
+        library.PrintUsers();
+
+        Console.WriteLine("5. Спроба повернути книгу, яку користувач не орендував");
+        library.ReturnBook(2, 1);
+        Console.WriteLine();
+
+        Console.WriteLine("6. Повернення книги");
+        library.ReturnBook(1, 1);
+        Console.WriteLine();
+
+        Console.WriteLine("7. Повторна перевірка доступності");
+        library.PrintAvailableBooks();
+
+        Console.WriteLine("8. Спроба взяти неіснуючу книгу");
+        library.BorrowBook(1, 99);
+    }
+}
