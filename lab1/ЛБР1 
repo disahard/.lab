@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+class Program
+{
+    // Для порівняння дробових чисел
+    private const double Eps = 1e-9;
+
+    static void Main()
+    {
+        double a = ReadSide("a");
+        double b = ReadSide("b");
+        double c = ReadSide("c");
+
+        if (!ArePositive(a, b, c))
+        {
+            Console.WriteLine("Помилка: усі сторони мають бути додатними числами.");
+            return;
+        }
+
+        if (!IsTriangle(a, b, c))
+        {
+            Console.WriteLine("Трикутник з такими сторонами не існує.");
+            return;
+        }
+
+        Console.WriteLine("Трикутник існує.");
+        Console.WriteLine($"Периметр: {CalcPerimeter(a, b, c):F2}");
+        Console.WriteLine($"Площа: {CalcArea(a, b, c):F2}");
+        Console.WriteLine($"Вид трикутника: {GetTriangleType(a, b, c)}");
+    }
+
+    // Зчитує число з консолі, повторює, поки не введено коректне
+    static double ReadSide(string name)
+    {
+        while (true)
+        {
+            Console.Write($"Введіть сторону {name}: ");
+            string input = (Console.ReadLine() ?? "").Replace(',', '.');
+
+            if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                return value;
+
+            Console.WriteLine("Це не число, спробуйте ще раз.");
+        }
+    }
+
+    static bool ArePositive(double a, double b, double c)
+    {
+        return a > 0 && b > 0 && c > 0;
+    }
+
+    // Сума двох сторін має бути більшою за третю
+    static bool IsTriangle(double a, double b, double c)
+    {
+        return a + b > c && a + c > b && b + c > a;
+    }
+
+    static double CalcPerimeter(double a, double b, double c)
+    {
+        return a + b + c;
+    }
+
+    // Формула Герона
+    static double CalcArea(double a, double b, double c)
+    {
+        double p = CalcPerimeter(a, b, c) / 2;
+        return Math.Sqrt(p * (p - a) * (p - b) * (p - c));
+    }
+
+    static bool AreEqual(double x, double y)
+    {
+        return Math.Abs(x - y) < Eps;
+    }
+
+    static bool IsEquilateral(double a, double b, double c)
+    {
+        return AreEqual(a, b) && AreEqual(b, c);
+    }
+
+    static bool IsIsosceles(double a, double b, double c)
+    {
+        return AreEqual(a, b)  AreEqual(b, c)  AreEqual(a, c);
+    }
+
+    // Теорема Піфагора: найбільша сторона — гіпотенуза
+    static bool IsRight(double a, double b, double c)
+    {
+        double[] sides = { a, b, c };
+        Array.Sort(sides);
+        return AreEqual(sides[0] * sides[0] + sides[1] * sides[1], sides[2] * sides[2]);
+    }
+
+    // Збирає всі властивості трикутника в один рядок
+    // (трикутник може бути одночасно, наприклад, рівнобедреним і прямокутним)
+    static string GetTriangleType(double a, double b, double c)
+    {
+        var types = new List<string>();
+
+        if (IsEquilateral(a, b, c))
+            types.Add("рівносторонній");
+        else if (IsIsosceles(a, b, c))
+            types.Add("рівнобедрений");
+
+        if (IsRight(a, b, c))
+            types.Add("прямокутний");
+
+        if (types.Count == 0)
+            types.Add("довільний");
+
+        return string.Join(", ", types);
+    }
+}
